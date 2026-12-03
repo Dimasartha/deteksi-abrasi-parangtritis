@@ -1,8 +1,8 @@
 """
-validation.py: Pengambilan Sampel Ground Truth (2026) dan Uji Akurasi Segmentasi Garis Pantai
-Tahap 1: python3 validation.py generate   -> Membuat 100 titik sampel acak & peta bantu HTML
-Tahap 2: Isi kolom 'ground_truth' (1 = Daratan, 0 = Air Laut) di outputs/csv/sampel_ground_truth_2026.csv
-Tahap 3: python3 validation.py evaluate   -> Menghitung Confusion Matrix, OA, Kappa & grafik pembanding
+validation.py: Pengambilan Sampel Ground Truth dan Uji Akurasi Segmentasi Garis Pantai
+Tahap 1: python3 validation.py generate --year 2016   -> Membuat titik sampel acak & peta bantu HTML
+Tahap 2: Isi kolom 'ground_truth' (1 = Daratan, 0 = Air Laut) di outputs/csv/sampel_ground_truth_<TAHUN>.csv
+Tahap 3: python3 validation.py evaluate --year 2016   -> Menghitung Confusion Matrix, OA, Kappa & grafik pembanding
 """
 import argparse
 import csv
@@ -22,16 +22,22 @@ import segmentation as seg
 import visualization as vis
 
 
-TARGET_YEAR = 2026
-N_PER_CLASS = 50       # 50 titik Daratan + 50 titik Air Laut = 100 titik sampel
-CORRIDOR_RADIUS = 7    # ±7 piksel (~±210 m) di sekitar garis pantai agar fokus di zona dinamis
+DEFAULT_YEAR = 2026
+DEFAULT_N_PER_CLASS = 50       # 50 titik Daratan + 50 titik Air Laut = 100 titik sampel
+DEFAULT_CORRIDOR_RADIUS = 7    # ±7 piksel (~±210 m) di sekitar garis pantai agar fokus di zona dinamis
 RANDOM_SEED = 42
 
-SAMPLE_CSV = f'outputs/csv/sampel_ground_truth_{TARGET_YEAR}.csv'
-SAMPLE_HTML = f'outputs/html/peta_sampel_ground_truth_{TARGET_YEAR}.html'
-RESULT_CSV = f'outputs/csv/hasil_uji_akurasi_{TARGET_YEAR}.csv'
-DETAIL_CSV = f'outputs/csv/detail_prediksi_titik_{TARGET_YEAR}.csv'
-EVAL_PNG = f'outputs/png/confusion_matrix_dan_perbandingan_{TARGET_YEAR}.png'
+
+def _get_paths(year):
+    """Mengembalikan path file input/output validasi untuk tahun pengamatan tertentu."""
+    return {
+        'sample_csv': f'outputs/csv/sampel_ground_truth_{year}.csv',
+        'sample_html': f'outputs/html/peta_sampel_ground_truth_{year}.html',
+        'result_csv': f'outputs/csv/hasil_uji_akurasi_{year}.csv',
+        'detail_csv': f'outputs/csv/detail_prediksi_titik_{year}.csv',
+        'eval_png': f'outputs/png/confusion_matrix_dan_perbandingan_{year}.png',
+    }
+
 
 
 def _build_land_mask(mndwi, threshold, radius):
@@ -41,14 +47,14 @@ def _build_land_mask(mndwi, threshold, radius):
     return seg.extract_land_mask(mndwi, threshold=threshold, radius=radius)
 
 
-def _create_sample_map(points, rgb_2026, output_html):
-    """Membuat peta HTML dengan pin transparan bernomor #1..#100 di atas Google Satellite & Sentinel-2."""
+def _create_sample_map(points, rgb_image, year, output_html):
+    """Membuat peta HTML dengan pin transparan bernomor di atas Google Satellite & citra tahun uji."""
     m = folium.Map(location=[-8.0260, 110.3340], zoom_start=16, tiles=None, control_scale=True)
 
     folium.TileLayer(
         tiles='https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
         attr='Google',
-        name='Google Satellite (Referensi Resolusi Tinggi)',
+        name='Google Satellite (Basemap Terkini)',
         overlay=False,
         control=True,
         show=True,
@@ -68,12 +74,15 @@ def _create_sample_map(points, rgb_2026, output_html):
     folium.map.CustomPane('satellite_pane', z_index=250).add_to(m)
     folium.map.CustomPane('marker_pane', z_index=600).add_to(m)
 
+    vis_params = cfg.rgb_vis_sr if prep.is_sr_rgb(year) else cfg.rgb_vis_toa
+    sensor_label = prep.get_sensor_label(year)
+
     vis.add_ee_layer(
         m,
-        rgb_2026,
-        cfg.rgb_vis_sr,
-        f'Sentinel-2 SR {TARGET_YEAR} (10 m)',
-        show=False,
+        rgb_image,
+        vis_params,
+        f'{sensor_label} ({year})',
+        show=(year != 2026),
         pane='satellite_pane',
     )
 
@@ -133,13 +142,18 @@ def _create_sample_map(points, rgb_2026, output_html):
 
     folium.LayerControl(position='topright', collapsed=False).add_to(m)
 
+    ref_note = (
+        f'2. Cek pada layer <b>{sensor_label} ({year})</b> yang sudah aktif.<br>'
+        if year != 2026
+        else f'2. Cek di <b>Google Satellite</b> (atau centang {sensor_label} di kanan atas).<br>'
+    )
     guide_html = (
         '<div style="position:fixed;bottom:24px;left:16px;z-index:1000;'
         'background:rgba(255,255,255,0.94);padding:10px 14px;border-radius:6px;'
-        'box-shadow:0 2px 6px rgba(0,0,0,0.3);font-family:Arial,sans-serif;font-size:12px;max-width:300px;">'
-        f'<div style="font-weight:bold;margin-bottom:4px;font-size:13px;">Panduan Pelabelan Ground Truth ({TARGET_YEAR})</div>'
-        '<div>1. Zoom ke tiap lingkaran kuning (#1 s.d. #100).<br>'
-        '2. Cek di <b>Google Satellite</b> (atau centang Sentinel-2 2026 di kanan atas).<br>'
+        'box-shadow:0 2px 6px rgba(0,0,0,0.3);font-family:Arial,sans-serif;font-size:12px;max-width:310px;">'
+        f'<div style="font-weight:bold;margin-bottom:4px;font-size:13px;">Panduan Pelabelan Ground Truth ({year})</div>'
+        f'<div>1. Zoom ke tiap lingkaran kuning (#1 s.d. #{len(points)}).<br>'
+        f'{ref_note}'
         '3. Isi CSV kolom <b>ground_truth</b>:<br>'
         '&nbsp;&nbsp;&bull; <b>1</b> = Daratan / Pasir / Vegetasi<br>'
         '&nbsp;&nbsp;&bull; <b>0</b> = Air Laut (termasuk zona buih ombak)</div>'
@@ -149,24 +163,25 @@ def _create_sample_map(points, rgb_2026, output_html):
     m.save(output_html)
 
 
-def generate_samples():
-    """Mengambil 100 titik sampel acak berimbang (50 Darat, 50 Laut) di koridor garis pantai."""
+def generate_samples(year=DEFAULT_YEAR, n_per_class=DEFAULT_N_PER_CLASS, corridor_radius=DEFAULT_CORRIDOR_RADIUS):
+    """Mengambil titik sampel acak berimbang (Darat vs Laut) di koridor garis pantai untuk tahun tertentu."""
+    paths = _get_paths(year)
     os.makedirs('outputs/csv', exist_ok=True)
     os.makedirs('outputs/html', exist_ok=True)
 
-    print(f"Menyiapkan data satelit tahun {TARGET_YEAR} dari Earth Engine...")
-    mndwi = prep.get_annual_mndwi(TARGET_YEAR, cfg.roi)
-    rgb_2026 = prep.get_annual_rgb(TARGET_YEAR, cfg.roi)
+    print(f"Menyiapkan data satelit tahun {year} dari Earth Engine...")
+    mndwi = prep.get_annual_mndwi(year, cfg.roi)
+    rgb_image = prep.get_annual_rgb(year, cfg.roi)
     land = _build_land_mask(mndwi, cfg.mndwi_threshold, cfg.morph_radius)
 
-    # Batasi sampling di koridor ±210 m dari garis pantai agar uji akurasi fokus pada zona batas darat-laut
-    kernel = ee.Kernel.circle(radius=CORRIDOR_RADIUS)
+    # Batasi sampling di koridor sekitar garis pantai agar uji akurasi fokus pada zona batas darat-laut
+    kernel = ee.Kernel.circle(radius=corridor_radius)
     coastal_corridor = land.focalMax(kernel=kernel).neq(land.focalMin(kernel=kernel))
     sampling_mask = land.updateMask(coastal_corridor)
 
-    print(f"Mengambil {N_PER_CLASS * 2} titik Stratified Random Sampling di koridor pesisir (±{CORRIDOR_RADIUS * 30} m)...")
+    print(f"Mengambil {n_per_class * 2} titik Stratified Random Sampling di koridor pesisir (±{corridor_radius * 30} m)...")
     samples = sampling_mask.stratifiedSample(
-        numPoints=N_PER_CLASS,
+        numPoints=n_per_class,
         classBand='land',
         region=cfg.roi,
         scale=30,
@@ -175,8 +190,8 @@ def generate_samples():
     )
 
     features = samples.getInfo().get('features', [])
-    if len(features) < N_PER_CLASS * 2:
-        print(f"[PERINGATAN] Jumlah titik yang didapat ({len(features)}) kurang dari target ({N_PER_CLASS * 2}).")
+    if len(features) < n_per_class * 2:
+        print(f"[PERINGATAN] Jumlah titik yang didapat ({len(features)}) kurang dari target ({n_per_class * 2}).")
 
     coords = []
     for feat in features:
@@ -191,14 +206,14 @@ def generate_samples():
     for idx, pt in enumerate(coords, start=1):
         points.append({
             'id_titik': idx,
-            'tahun': TARGET_YEAR,
+            'tahun': year,
             'lat': pt['lat'],
             'lon': pt['lon'],
             'ground_truth': '',
             'catatan': ''
         })
 
-    with open(SAMPLE_CSV, mode='w', newline='', encoding='utf-8') as f:
+    with open(paths['sample_csv'], mode='w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(
             f,
             fieldnames=['id_titik', 'tahun', 'lat', 'lon', 'ground_truth', 'catatan']
@@ -206,14 +221,14 @@ def generate_samples():
         writer.writeheader()
         writer.writerows(points)
 
-    _create_sample_map(points, rgb_2026, SAMPLE_HTML)
+    _create_sample_map(points, rgb_image, year, paths['sample_html'])
 
-    print(f"\n[SUKSES] {len(points)} titik sampel acak (blind) tersimpan di: {SAMPLE_CSV}")
-    print(f"[SUKSES] Peta bantu pelabelan tersimpan di: {SAMPLE_HTML}")
+    print(f"\n[SUKSES] {len(points)} titik sampel acak (blind) tersimpan di: {paths['sample_csv']}")
+    print(f"[SUKSES] Peta bantu pelabelan tersimpan di: {paths['sample_html']}")
     print("\nLangkah Anda & rekan kelompok berikutnya:")
-    print(f"1. Buka '{SAMPLE_HTML}' di browser & '{SAMPLE_CSV}' di Excel/Numbers/Sheets.")
+    print(f"1. Buka '{paths['sample_html']}' di browser & '{paths['sample_csv']}' di Excel/Numbers/Sheets.")
     print("2. Isi kolom 'ground_truth' dengan 1 (Daratan/Pasir) atau 0 (Air Laut).")
-    print("3. Simpan CSV, lalu jalankan: python3 validation.py evaluate")
+    print(f"3. Simpan CSV, lalu jalankan: python3 validation.py evaluate --year {year}")
 
 
 def _compute_metrics(y_true, y_pred):
@@ -254,7 +269,7 @@ def _compute_metrics(y_true, y_pred):
     }
 
 
-def _save_evaluation_figure(results, main_scenario_name, output_path):
+def _save_evaluation_figure(results, main_scenario_name, year, output_path):
     """Menyimpan gambar 2 panel: Confusion Matrix metode utama & grafik perbandingan skenario."""
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     main_res = next(r for r in results if r['skenario'] == main_scenario_name)
@@ -275,7 +290,7 @@ def _save_evaluation_figure(results, main_scenario_name, output_path):
     ax1.set_xlabel('Prediksi Model (MNDWI + Opening)', fontsize=10, fontweight='bold', labelpad=8)
     ax1.set_ylabel('Ground Truth (Referensi Visual)', fontsize=10, fontweight='bold')
     ax1.set_title(
-        f"Confusion Matrix Metode Utama\n(OA = {main_res['oa_pct']:.2f}% | Kappa = {main_res['kappa']:.3f})",
+        f"Confusion Matrix Tahun {year}\n(OA = {main_res['oa_pct']:.2f}% | Kappa = {main_res['kappa']:.3f})",
         fontsize=11,
         fontweight='bold',
         pad=10,
@@ -323,18 +338,20 @@ def _save_evaluation_figure(results, main_scenario_name, output_path):
     plt.close(fig)
 
 
-def evaluate_samples():
+def evaluate_samples(year=DEFAULT_YEAR):
     """Membaca label Ground Truth manusia dan menghitung metrik akurasi untuk 5 skenario uji."""
-    if not os.path.exists(SAMPLE_CSV):
+    paths = _get_paths(year)
+    sample_csv = paths['sample_csv']
+    if not os.path.exists(sample_csv):
         raise FileNotFoundError(
-            f"File sampel belum ditemukan: {SAMPLE_CSV}\n"
-            f"Jalankan dulu: python3 validation.py generate"
+            f"File sampel belum ditemukan: {sample_csv}\n"
+            f"Jalankan dulu: python3 validation.py generate --year {year}"
         )
 
     rows = []
     empty_ids = []
     invalid_rows = []
-    with open(SAMPLE_CSV, mode='r', encoding='utf-8-sig') as f:
+    with open(sample_csv, mode='r', encoding='utf-8-sig') as f:
         reader = csv.DictReader(f)
         for row in reader:
             val = (row.get('ground_truth') or '').strip()
@@ -355,18 +372,18 @@ def evaluate_samples():
     if invalid_rows:
         raise ValueError(f"Terdapat nilai ground_truth tidak valid (harus 0 atau 1): {invalid_rows}")
     if not rows:
-        raise ValueError(f"Kolom 'ground_truth' di {SAMPLE_CSV} masih kosong semua. Isi dulu 0 atau 1.")
+        raise ValueError(f"Kolom 'ground_truth' di {sample_csv} masih kosong semua. Isi dulu 0 atau 1.")
     if empty_ids:
         print(f"[PERINGATAN] {len(empty_ids)} titik masih kosong dan akan dilewati (ID: {empty_ids[:10]}...).")
 
-    print(f"Mengevaluasi {len(rows)} titik berlabel Ground Truth terhadap Earth Engine (tahun {TARGET_YEAR})...")
+    print(f"Mengevaluasi {len(rows)} titik berlabel Ground Truth terhadap Earth Engine (tahun {year})...")
 
     ee_points = ee.FeatureCollection([
         ee.Feature(ee.Geometry.Point([r['lon'], r['lat']]), {'id_titik': r['id_titik']})
         for r in rows
     ])
 
-    mndwi = prep.get_annual_mndwi(TARGET_YEAR, cfg.roi)
+    mndwi = prep.get_annual_mndwi(year, cfg.roi)
 
     scenarios = [
         ('T=0.05 | Tanpa Opening', 'T=0.05\nTanpa Opening', 0.05, 0),
@@ -414,7 +431,7 @@ def evaluate_samples():
 
     results = []
     print("\n" + "=" * 96)
-    print(f"HASIL UJI AKURASI SEGMENTASI GARIS PANTAI TAHUN {TARGET_YEAR} (N = {len(y_true)} Titik)")
+    print(f"HASIL UJI AKURASI SEGMENTASI GARIS PANTAI TAHUN {year} (N = {len(y_true)} Titik)")
     print("=" * 96)
     print(f"{'Skenario':<28} | {'OA (%)':<8} | {'Kappa':<7} | {'Prec':<6} | {'Recall':<6} | {'F1':<6} | {'IoU':<6} | {'TP/TN/FP/FN':<15}")
     print("-" * 96)
@@ -436,7 +453,7 @@ def evaluate_samples():
     print("=" * 96)
 
     # Simpan ringkasan tabel metrik ke CSV
-    with open(RESULT_CSV, mode='w', newline='', encoding='utf-8') as f:
+    with open(paths['result_csv'], mode='w', newline='', encoding='utf-8') as f:
         fieldnames = ['skenario', 'threshold', 'morph_radius', 'total', 'tp', 'tn', 'fp', 'fn', 'oa_pct', 'kappa', 'precision', 'recall', 'f1', 'iou']
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
@@ -447,17 +464,17 @@ def evaluate_samples():
             writer.writerow(row_out)
 
     # Simpan detail per titik ke CSV
-    with open(DETAIL_CSV, mode='w', newline='', encoding='utf-8') as f:
+    with open(paths['detail_csv'], mode='w', newline='', encoding='utf-8') as f:
         fieldnames = ['id_titik', 'lat', 'lon', 'ground_truth'] + [s[0] for s in scenarios] + ['catatan']
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(detail_rows)
 
-    _save_evaluation_figure(results, 'T=0.05 | Opening r=1 (Utama)', EVAL_PNG)
+    _save_evaluation_figure(results, 'T=0.05 | Opening r=1 (Utama)', year, paths['eval_png'])
 
-    print(f"\n[SUKSES] Tabel metrik akurasi tersimpan di: {RESULT_CSV}")
-    print(f"[SUKSES] Detail prediksi per titik tersimpan di: {DETAIL_CSV}")
-    print(f"[SUKSES] Gambar Confusion Matrix & perbandingan tersimpan di: {EVAL_PNG}")
+    print(f"\n[SUKSES] Tabel metrik akurasi tersimpan di: {paths['result_csv']}")
+    print(f"[SUKSES] Detail prediksi per titik tersimpan di: {paths['detail_csv']}")
+    print(f"[SUKSES] Gambar Confusion Matrix & perbandingan tersimpan di: {paths['eval_png']}")
 
 
 def main():
@@ -465,14 +482,32 @@ def main():
     parser.add_argument(
         'mode',
         choices=['generate', 'evaluate'],
-        help="'generate' untuk membuat 100 titik sampel acak; 'evaluate' untuk menghitung akurasi setelah CSV diisi."
+        help="'generate' untuk membuat titik sampel acak; 'evaluate' untuk menghitung akurasi setelah CSV diisi."
+    )
+    parser.add_argument(
+        '--year',
+        type=int,
+        default=DEFAULT_YEAR,
+        help=f"Tahun citra yang diuji (default: {DEFAULT_YEAR}, contoh: --year 2016)."
+    )
+    parser.add_argument(
+        '--n-per-class',
+        type=int,
+        default=DEFAULT_N_PER_CLASS,
+        help=f"Jumlah titik sampel per kelas Darat/Laut saat generate (default: {DEFAULT_N_PER_CLASS}, total 2x)."
+    )
+    parser.add_argument(
+        '--corridor-radius',
+        type=int,
+        default=DEFAULT_CORRIDOR_RADIUS,
+        help=f"Radius koridor garis pantai dalam piksel 30m (default: {DEFAULT_CORRIDOR_RADIUS} = ±{DEFAULT_CORRIDOR_RADIUS * 30} m)."
     )
     args = parser.parse_args()
 
     if args.mode == 'generate':
-        generate_samples()
+        generate_samples(year=args.year, n_per_class=args.n_per_class, corridor_radius=args.corridor_radius)
     elif args.mode == 'evaluate':
-        evaluate_samples()
+        evaluate_samples(year=args.year)
 
 
 if __name__ == '__main__':
