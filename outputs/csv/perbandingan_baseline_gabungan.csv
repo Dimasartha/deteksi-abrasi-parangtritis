@@ -1,0 +1,9 @@
+tahun,metode,grup,morfologi,threshold,morph_radius,total,tp,tn,fp,fn,oa_pct,kappa,precision,recall,f1,iou
+GABUNGAN (2016+2021+2026),"NDWI (McFeeters, 1996) | Tanpa Opening",NDWI,Tanpa Opening,0.0,0,300,152,129,17,2,93.6667,0.8729,0.8994,0.987,0.9412,0.8889
+GABUNGAN (2016+2021+2026),"NDWI (McFeeters, 1996) | + Opening r=1",NDWI,Opening r=1,0.0,1,300,152,129,17,2,93.6667,0.8729,0.8994,0.987,0.9412,0.8889
+GABUNGAN (2016+2021+2026),"AWEI_nsh (Feyisa et al., 2014) | Tanpa Opening",AWEI_nsh,Tanpa Opening,0.0,0,300,149,132,14,5,93.6667,0.873,0.9141,0.9675,0.9401,0.8869
+GABUNGAN (2016+2021+2026),"AWEI_nsh (Feyisa et al., 2014) | + Opening r=1",AWEI_nsh,Opening r=1,0.0,1,300,149,132,14,5,93.6667,0.873,0.9141,0.9675,0.9401,0.8869
+GABUNGAN (2016+2021+2026),"MNDWI + Otsu (Otsu, 1979) | Tanpa Opening",MNDWI + Otsu,Tanpa Opening,,0,300,142,141,5,12,94.3333,0.8867,0.966,0.9221,0.9435,0.8931
+GABUNGAN (2016+2021+2026),"MNDWI + Otsu (Otsu, 1979) | + Opening r=1",MNDWI + Otsu,Opening r=1,,1,300,143,141,5,11,94.6667,0.8934,0.9662,0.9286,0.947,0.8994
+GABUNGAN (2016+2021+2026),Raw MNDWI (T=0.05) | Tanpa Opening,MNDWI (T=0.05),Tanpa Opening,0.05,0,300,143,140,6,11,94.3333,0.8867,0.9597,0.9286,0.9439,0.8938
+GABUNGAN (2016+2021+2026),Proposed: MNDWI (T=0.05) + Opening r=1,MNDWI (T=0.05),Opening r=1,0.05,1,300,144,140,6,10,94.6667,0.8933,0.96,0.9351,0.9474,0.9

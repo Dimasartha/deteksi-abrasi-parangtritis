@@ -1,0 +1,25 @@
+tahun,metode,grup,morfologi,threshold,morph_radius,total,tp,tn,fp,fn,oa_pct,kappa,precision,recall,f1,iou
+2016,"NDWI (McFeeters, 1996) | Tanpa Opening",NDWI,Tanpa Opening,0.0,0,100,45,41,12,2,86.0,0.7223,0.7895,0.9574,0.8654,0.7627
+2016,"NDWI (McFeeters, 1996) | + Opening r=1",NDWI,Opening r=1,0.0,1,100,45,41,12,2,86.0,0.7223,0.7895,0.9574,0.8654,0.7627
+2016,"AWEI_nsh (Feyisa et al., 2014) | Tanpa Opening",AWEI_nsh,Tanpa Opening,0.0,0,100,45,42,11,2,87.0,0.7419,0.8036,0.9574,0.8738,0.7759
+2016,"AWEI_nsh (Feyisa et al., 2014) | + Opening r=1",AWEI_nsh,Opening r=1,0.0,1,100,45,42,11,2,87.0,0.7419,0.8036,0.9574,0.8738,0.7759
+2016,"MNDWI + Otsu (Otsu, 1979) | Tanpa Opening",MNDWI + Otsu,Tanpa Opening,0.0138,0,100,43,48,5,4,91.0,0.8196,0.8958,0.9149,0.9053,0.8269
+2016,"MNDWI + Otsu (Otsu, 1979) | + Opening r=1",MNDWI + Otsu,Opening r=1,0.0138,1,100,44,48,5,3,92.0,0.8398,0.898,0.9362,0.9167,0.8462
+2016,Raw MNDWI (T=0.05) | Tanpa Opening,MNDWI (T=0.05),Tanpa Opening,0.05,0,100,43,47,6,4,90.0,0.7998,0.8776,0.9149,0.8958,0.8113
+2016,Proposed: MNDWI (T=0.05) + Opening r=1,MNDWI (T=0.05),Opening r=1,0.05,1,100,44,47,6,3,91.0,0.82,0.88,0.9362,0.9072,0.8302
+2021,"NDWI (McFeeters, 1996) | Tanpa Opening",NDWI,Tanpa Opening,0.0,0,100,54,43,3,0,97.0,0.9393,0.9474,1.0,0.973,0.9474
+2021,"NDWI (McFeeters, 1996) | + Opening r=1",NDWI,Opening r=1,0.0,1,100,54,43,3,0,97.0,0.9393,0.9474,1.0,0.973,0.9474
+2021,"AWEI_nsh (Feyisa et al., 2014) | Tanpa Opening",AWEI_nsh,Tanpa Opening,0.0,0,100,53,45,1,1,98.0,0.9597,0.9815,0.9815,0.9815,0.9636
+2021,"AWEI_nsh (Feyisa et al., 2014) | + Opening r=1",AWEI_nsh,Opening r=1,0.0,1,100,53,45,1,1,98.0,0.9597,0.9815,0.9815,0.9815,0.9636
+2021,"MNDWI + Otsu (Otsu, 1979) | Tanpa Opening",MNDWI + Otsu,Tanpa Opening,0.0213,0,100,49,46,0,5,95.0,0.9002,1.0,0.9074,0.9515,0.9074
+2021,"MNDWI + Otsu (Otsu, 1979) | + Opening r=1",MNDWI + Otsu,Opening r=1,0.0213,1,100,49,46,0,5,95.0,0.9002,1.0,0.9074,0.9515,0.9074
+2021,Raw MNDWI (T=0.05) | Tanpa Opening,MNDWI (T=0.05),Tanpa Opening,0.05,0,100,50,46,0,4,96.0,0.92,1.0,0.9259,0.9615,0.9259
+2021,Proposed: MNDWI (T=0.05) + Opening r=1,MNDWI (T=0.05),Opening r=1,0.05,1,100,50,46,0,4,96.0,0.92,1.0,0.9259,0.9615,0.9259
+2026,"NDWI (McFeeters, 1996) | Tanpa Opening",NDWI,Tanpa Opening,0.0,0,100,53,45,2,0,98.0,0.9598,0.9636,1.0,0.9815,0.9636
+2026,"NDWI (McFeeters, 1996) | + Opening r=1",NDWI,Opening r=1,0.0,1,100,53,45,2,0,98.0,0.9598,0.9636,1.0,0.9815,0.9636
+2026,"AWEI_nsh (Feyisa et al., 2014) | Tanpa Opening",AWEI_nsh,Tanpa Opening,0.0,0,100,51,45,2,2,96.0,0.9197,0.9623,0.9623,0.9623,0.9273
+2026,"AWEI_nsh (Feyisa et al., 2014) | + Opening r=1",AWEI_nsh,Opening r=1,0.0,1,100,51,45,2,2,96.0,0.9197,0.9623,0.9623,0.9623,0.9273
+2026,"MNDWI + Otsu (Otsu, 1979) | Tanpa Opening",MNDWI + Otsu,Tanpa Opening,0.0294,0,100,50,47,0,3,97.0,0.94,1.0,0.9434,0.9709,0.9434
+2026,"MNDWI + Otsu (Otsu, 1979) | + Opening r=1",MNDWI + Otsu,Opening r=1,0.0294,1,100,50,47,0,3,97.0,0.94,1.0,0.9434,0.9709,0.9434
+2026,Raw MNDWI (T=0.05) | Tanpa Opening,MNDWI (T=0.05),Tanpa Opening,0.05,0,100,50,47,0,3,97.0,0.94,1.0,0.9434,0.9709,0.9434
+2026,Proposed: MNDWI (T=0.05) + Opening r=1,MNDWI (T=0.05),Opening r=1,0.05,1,100,50,47,0,3,97.0,0.94,1.0,0.9434,0.9709,0.9434
