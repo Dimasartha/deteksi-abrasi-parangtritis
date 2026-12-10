@@ -399,8 +399,10 @@ def save_summary_csv(rows, output_path):
 
 
 def save_comparison_chart(pooled_results, yearly_results, output_path):
-    """Membuat grafik 2 panel: skor gabungan (N total) & kestabilan OA per tahun."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6), dpi=300, gridspec_kw={'width_ratios': [1.35, 1.0]})
+    """Membuat grafik 2 panel: skor gabungan (N total) & kestabilan OA lintas periode."""
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(16, 6.2), dpi=300, gridspec_kw={'width_ratios': [1.38, 1.0]}
+    )
 
     # Panel Kiri: Perbandingan 8 metode pada data gabungan
     labels = [r['label_singkat'] for r in pooled_results]
@@ -410,45 +412,52 @@ def save_comparison_chart(pooled_results, yearly_results, output_path):
 
     x = np.arange(len(labels))
     w = 0.26
-    b1 = ax1.bar(x - w, oas, w, label='Overall Accuracy (%)', color='#1976D2', alpha=0.92)
-    b2 = ax1.bar(x, ious, w, label='IoU (×100)', color='#EF6C00', alpha=0.92)
-    b3 = ax1.bar(x + w, kappas, w, label='Kappa (×100)', color='#00897B', alpha=0.92)
+    b1 = ax1.bar(x - w, oas, w, label='Overall Accuracy (%)', color='#1976D2', alpha=0.92, zorder=3)
+    b2 = ax1.bar(x, ious, w, label='IoU (×100)', color='#EF6C00', alpha=0.92, zorder=3)
+    b3 = ax1.bar(x + w, kappas, w, label='Kappa (×100)', color='#00897B', alpha=0.92, zorder=3)
 
     # Sorot metode usulan di sumbu X
     proposed_idx = next((i for i, r in enumerate(pooled_results) if r['is_proposed']), None)
     if proposed_idx is not None:
-        ax1.axvspan(proposed_idx - 0.45, proposed_idx + 0.45, color='#E8F5E9', alpha=0.65, zorder=0)
+        ax1.axvspan(proposed_idx - 0.46, proposed_idx + 0.46, color='#E8F5E9', alpha=0.75, zorder=0)
 
     total_n = pooled_results[0]['total']
+    min_bar_val = min(oas + ious + kappas)
+    y_bottom = max(0.0, np.floor((min_bar_val - 7.0) / 5.0) * 5.0)
+    y_top = 104.5
+
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, fontsize=8, fontweight='bold')
-    ax1.set_ylabel('Skor Evaluasi (0 - 100)', fontsize=10, fontweight='bold')
-    ax1.set_ylim(0, 124)
-    ax1.grid(axis='y', linestyle='--', alpha=0.45)
+    if proposed_idx is not None:
+        ax1.get_xticklabels()[proposed_idx].set_color('#1B5E20')
+    ax1.set_ylabel('Skor Evaluasi (Skala 0–100)', fontsize=10, fontweight='bold')
+    ax1.set_ylim(y_bottom, y_top)
+    ax1.grid(axis='y', linestyle='--', alpha=0.45, zorder=1)
     ax1.set_title(
         f'Perbandingan Baseline Klasik vs Metode Usulan\n(Data Gabungan N = {total_n} Titik)',
         fontsize=11,
         fontweight='bold',
         pad=10,
     )
-    ax1.legend(loc='upper center', ncol=3, fontsize=8.5, frameon=True)
+    ax1.legend(loc='upper center', ncol=3, fontsize=8.5, frameon=True, framealpha=0.95)
 
     for bars, is_pct in ((b1, True), (b2, False), (b3, False)):
         for rect in bars:
             h = rect.get_height()
-            txt = f'{h:.1f}' if is_pct else f'{h / 100:.2f}'
+            txt = f'{h:.1f}%' if is_pct else f'{h / 100:.3f}'
             ax1.annotate(
                 txt,
                 xy=(rect.get_x() + rect.get_width() / 2, h),
-                xytext=(0, 2),
+                xytext=(0, 3),
                 textcoords='offset points',
                 ha='center',
-                fontsize=6.5,
+                va='bottom',
+                fontsize=6.6,
                 fontweight='bold',
                 rotation=90,
             )
 
-    # Panel Kanan: Tren OA (%) lintas tahun untuk 5 wakil utama
+    # Panel Kanan: Tren OA (%) lintas periode pengamatan untuk 5 wakil utama
     years = sorted({r['tahun'] for r in yearly_results})
     key_styles = [
         ('proposed', f'Proposed (MNDWI + Opening r={cfg.morph_radius})', '#2E7D32', '*', '-'),
@@ -458,46 +467,79 @@ def save_comparison_chart(pooled_results, yearly_results, output_path):
         ('ndwi_raw', 'NDWI (McFeeters, 1996)', '#8E24AA', 'o', '--'),
     ]
 
-    placed_labels = []
+    series_by_year = {yr: {} for yr in years}
     for key, label, color, marker, ls in key_styles:
         vals = []
         for yr in years:
             match = next((r for r in yearly_results if r['tahun'] == yr and r['key'] == key), None)
-            vals.append(match['oa_pct'] if match else np.nan)
+            v = match['oa_pct'] if match else np.nan
+            vals.append(v)
+            if not np.isnan(v):
+                rounded_v = round(v, 1)
+                # Prioritaskan gaya Proposed jika beberapa metode memiliki OA identik di tahun yang sama
+                if rounded_v not in series_by_year[yr] or key == 'proposed':
+                    series_by_year[yr][rounded_v] = (color, key == 'proposed')
         lw = 2.6 if key == 'proposed' else 1.8
-        ms = 10 if key == 'proposed' else 6.5
+        ms = 10.5 if key == 'proposed' else 6.5
         zord = 5 if key == 'proposed' else 3
-        ax2.plot(years, vals, label=label, color=color, marker=marker, linestyle=ls, linewidth=lw, markersize=ms, zorder=zord)
-        for yr, v in zip(years, vals):
-            if np.isnan(v):
-                continue
-            # Hindari penumpukan teks jika beberapa metode menghasilkan OA identik di tahun yang sama
-            if any(py == yr and abs(pv - v) < 1.8 for py, pv in placed_labels):
-                continue
-            placed_labels.append((yr, v))
+        ax2.plot(
+            years, vals, label=label, color=color, marker=marker,
+            linestyle=ls, linewidth=lw, markersize=ms, zorder=zord,
+        )
+
+    # Penempatan label OA bebas tumpang tindih per tahun
+    for yr in years:
+        pts = sorted(series_by_year[yr].items(), key=lambda item: item[0])
+        n_pts = len(pts)
+        is_first = yr == years[0]
+        is_last = yr == years[-1]
+        for idx, (v, (color, is_prop)) in enumerate(pts):
+            if idx == n_pts - 1:
+                dx, dy, ha, va = (0, 8, 'center', 'bottom')
+            elif idx == 0:
+                dx, dy, ha, va = (0, -10, 'center', 'top')
+            elif is_first:
+                # Titik tengah di tepi kiri: geser bergantian ke kiri/kanan
+                dx, dy, ha, va = (-8, 0, 'right', 'center') if idx % 2 == 1 else (8, 0, 'left', 'center')
+            elif is_last:
+                # Titik tengah di tepi kanan: geser ke kanan agar tidak menimpa garis masuk
+                dx, dy, ha, va = (9, 0, 'left', 'center')
+            else:
+                # Tahun tengah: geser kanan untuk Proposed, kiri untuk lainnya
+                dx, dy, ha, va = (10, 0, 'left', 'center') if is_prop else (-10, 0, 'right', 'center')
+
             ax2.annotate(
                 f'{v:.1f}%',
                 xy=(yr, v),
-                xytext=(0, 7),
+                xytext=(dx, dy),
                 textcoords='offset points',
-                ha='center',
-                fontsize=7.5,
+                ha=ha,
+                va=va,
+                fontsize=7.8 if is_prop else 7.4,
                 color=color,
-                fontweight='bold' if key == 'proposed' else 'normal',
+                fontweight='bold' if is_prop else 'semibold',
+                bbox=dict(boxstyle='round,pad=0.14', facecolor='white', edgecolor='none', alpha=0.82),
+                zorder=7 if is_prop else 6,
             )
 
     if years:
-        ax2.set_xlim(min(years) - 1.5, max(years) + 1.5)
+        ax2.set_xlim(min(years) - 2.3, max(years) + 2.5)
     ax2.set_xticks(years)
     ax2.set_xticklabels([str(y) for y in years], fontsize=9.5, fontweight='bold')
     ax2.set_ylabel('Overall Accuracy (%)', fontsize=10, fontweight='bold')
     min_oa = min((r['oa_pct'] for r in yearly_results), default=50.0)
-    ax2.set_ylim(max(0.0, min_oa - 10.0), 106.0)
+    ax2.set_ylim(max(0.0, np.floor(min_oa - 5.0)), 101.8)
     ax2.grid(True, linestyle='--', alpha=0.45)
-    ax2.set_title('Stabilitas Akurasi Lintas Era Sensor Landsat', fontsize=11, fontweight='bold', pad=10)
-    ax2.legend(loc='best', fontsize=8, frameon=True)
+    period_str = f'({years[0]}–{years[-1]})' if len(years) >= 2 else (f'({years[0]})' if years else '')
+    ax2.set_title(
+        f'Stabilitas Akurasi Lintas Periode Pengamatan {period_str}'.strip(),
+        fontsize=11,
+        fontweight='bold',
+        pad=10,
+    )
+    ax2.legend(loc='lower right', fontsize=8, frameon=True, framealpha=0.95)
 
-    fig.tight_layout()
+    fig.tight_layout(w_pad=2.2)
     fig.savefig(output_path, dpi=300, bbox_inches='tight')
     plt.close(fig)
     print(f"[SUKSES] Grafik perbandingan metode tersimpan di: {output_path}")
@@ -539,7 +581,7 @@ def save_side_by_side_visual(year_eval, output_path):
         ('proposed', f'Proposed: MNDWI (T={cfg.mndwi_threshold:.2f}) + Opening r={cfg.morph_radius}'),
     ]
 
-    fig, axes = plt.subplots(2, 2, figsize=(14, 7.6), dpi=300)
+    fig, axes = plt.subplots(2, 2, figsize=(14.5, 8.8), dpi=300)
     axes_flat = axes.ravel()
 
     for ax, (key, title) in zip(axes_flat, panel_specs):
@@ -568,24 +610,24 @@ def save_side_by_side_visual(year_eval, output_path):
 
         ax.set_title(
             f"{title}\nOA = {res['oa_pct']:.1f}% | Kappa = {res['kappa']:.3f} | IoU = {res['iou']:.3f}",
-            fontsize=9.5,
+            fontsize=9.8,
             fontweight='bold',
-            pad=6,
+            pad=8,
         )
         ax.set_xticks([])
         ax.set_yticks([])
         if fp_lons or fn_lons:
-            ax.legend(loc='upper right', fontsize=7.5, framealpha=0.88)
+            ax.legend(loc='upper right', fontsize=7.8, framealpha=0.9)
 
     fig.suptitle(
         f'Perbandingan Visual Garis Pantai & Error Klasifikasi — Tahun {year}\n'
         f'(Latar: {sensor_label} | Garis Merah: Garis Pantai Prediksi | Biru: Mask Air Laut)',
-        fontsize=11.5,
+        fontsize=11.8,
         fontweight='bold',
-        y=0.99,
+        y=0.97,
     )
-    fig.tight_layout(rect=[0, 0, 1, 0.94])
-    fig.savefig(output_path, dpi=300, bbox_inches='tight')
+    fig.subplots_adjust(left=0.02, right=0.98, top=0.86, bottom=0.02, wspace=0.04, hspace=0.28)
+    fig.savefig(output_path, dpi=300, bbox_inches='tight', pad_inches=0.15)
     plt.close(fig)
     print(f"[SUKSES] Peta visual side-by-side tahun {year} tersimpan di: {output_path}")
 
