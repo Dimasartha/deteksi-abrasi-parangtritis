@@ -4,11 +4,11 @@
 ![Google Earth Engine](https://img.shields.io/badge/Google%20Earth%20Engine-Cloud%20Computing-4285F4?logo=googleearth&logoColor=white)
 ![Sensors](https://img.shields.io/badge/Sensors-Landsat%205%2F7%2F8%2F9%20%26%20Sentinel--2-2E7D32)
 ![Period](https://img.shields.io/badge/Time%20Series-1996--2026%20(30%20Tahun)-E53935)
-![Validation](https://img.shields.io/badge/Ground%20Truth%20OA-94.0%25%20(N%3D200)-00897B)
+![Validation](https://img.shields.io/badge/Ground%20Truth%20OA-94.67%25%20(N%3D300)-00897B)
 
 Sistem pengolahan citra digital (*Digital Image Processing*) berbasis **Google Earth Engine (GEE)** untuk mengekstraksi dinamika garis pantai, mendeteksi kejadian **abrasi** dan **akresi**, serta mengkuantifikasi perubahan luas daratan di kawasan pesisir **Pantai Parangtritis, Kabupaten Bantul, D.I. Yogyakarta** selama rentang **30 tahun (1996–2026)** dengan interval pengamatan 5 tahunan.
 
-Proyek ini dikembangkan untuk mata kuliah **Pengolahan Citra Digital (PCD)** menggunakan pendekatan segmentasi klasik transparan (*white-box*): pra-pemrosesan multi-sensor, indeks air **MNDWI**, operasi morfologi matematika **Opening**, deteksi perubahan biner multitemporal, pengukuran luas geodesik **WGS84**, serta validasi empiris ***Ground Truth*** lintas dua dekade (`2016` & `2026`).
+Proyek ini dikembangkan untuk mata kuliah **Pengolahan Citra Digital (PCD)** menggunakan pendekatan segmentasi klasik transparan (*white-box*): pra-pemrosesan multi-sensor, indeks air **MNDWI**, operasi morfologi matematika **Opening**, deteksi perubahan biner multitemporal, pengukuran luas geodesik **WGS84**, serta validasi empiris ***Ground Truth*** lintas tiga titik waktu (`2016`, `2021`, & `2026`; $N = 300$).
 
 ---
 
@@ -36,7 +36,7 @@ flowchart LR
     C1 --> D["Segmentasi Biner (MNDWI > 0.05 + Opening r=1)"]
     D --> E["Deteksi Perubahan (Abrasi, Akresi & Spatial Union)"]
     E --> F["Kuantifikasi Geodesik (pixelArea -> m2 & Hektar)"]
-    D --> G["Validasi Ground Truth (N=200 Titik: 2016 & 2026)"]
+    D --> G["Validasi Ground Truth (N=300 Titik: 2016, 2021, & 2026)"]
     C2 --> H["Visualisasi & Ekspor (HTML Folium, GeoTIFF, PNG, CSV)"]
     F --> H
     G --> H
@@ -70,21 +70,27 @@ Data lengkap tersimpan di [`outputs/csv/rekapitulasi_dinamika_pantai.csv`](outpu
 > [!NOTE]
 > **Interpretasi Singkat:** Pada segmen wisata Parangtritis sepanjang $\pm 2,6\text{ km}$ ini, dinamika garis pantai bersifat **siklis**. Terdeteksi dua fase abrasi kritis (**2001–2006** sebesar `2,57 ha` dan **2016–2021** sebesar `3,19 ha`, dengan tapak kumulatif `6,46 ha`), yang diselingi fase akresi kuat—terutama pada **2006–2011 (`+7,44 ha`)** seiring melimpahnya suplai sedimen pasir vulkanik pasca Erupsi Merapi 2010 melalui Sungai Opak.
 
-### 3. Hasil Validasi *Ground Truth* ($N = 200$ Titik, Tahun `2016` & `2026`)
+### 3. Hasil Validasi *Ground Truth* ($N = 300$ Titik, Tahun `2016`, `2021`, & `2026`)
 
-Evaluasi dilakukan dengan *Stratified Random Sampling* (`100` titik/tahun pada koridor $\pm 210\text{ m}$ sekitar garis pantai) secara *blind* terhadap citra referensi Sentinel-2 resolusi 10 m:
+Evaluasi dilakukan dengan *Stratified Random Sampling* (`100` titik/tahun pada koridor $\pm 210\text{ m}$ sekitar garis pantai) secara *blind* terhadap citra referensi independen **Sentinel-2 (10 m)** pada tahun pengamatan yang sama:
 
 | Tahun Uji | Skenario Utama (`T=0.05 \| Opening r=1`) | Overall Accuracy (OA) | Cohen's Kappa ($\kappa$) | Precision | Recall | F1-Score | IoU | TP / TN / FP / FN |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **2016** ($N=100$) | Landsat 8 (30 m) vs Sentinel-2 TOA (10 m) | **91,00%** | **0,820** | 0,880 | 0,936 | 0,907 | 0,830 | 44 / 47 / 6 / 3 |
+| **2021** ($N=100$) | Landsat 8 (30 m) vs Sentinel-2 SR (10 m) | **96,00%** | **0,920** | 1,000 | 0,926 | 0,962 | 0,926 | 50 / 46 / 0 / 4 |
 | **2026** ($N=100$) | Landsat 8+9 (30 m) vs Sentinel-2 SR (10 m) | **97,00%** | **0,940** | 1,000 | 0,943 | 0,971 | 0,943 | 50 / 47 / 0 / 3 |
-| **Gabungan** ($N=200$) | Lintas 2 Dekade | **94,00%** | **0,880** | **0,940** | **0,940** | **0,940** | **0,887** | **94 / 94 / 6 / 6** |
+| **Gabungan** ($N=300$) | **Lintas 10 Tahun (3 Titik Waktu)** | **94,67%** | **0,893** | **0,960** | **0,935** | **0,947** | **0,900** | **144 / 140 / 6 / 10** |
 
-* **Bukti Efektivitas Morfologi *Opening* (Tahun 2016):** Penerapan *Opening* (`r=1`) terbukti menaikkan akurasi dari `90,00%` ($\kappa = 0,800$, *Tanpa Opening*) menjadi **`91,00%`** ($\kappa = 0,820$) dan meningkatkan `IoU` dari `0,811` menjadi `0,830`.
+* **Bukti Efektivitas Morfologi *Opening*:** Secara kumulatif ($N = 300$), penambahan *Opening* (`r=1`) meningkatkan akurasi dari `94,33%` ($\kappa = 0,887$, `IoU = 0,894`) menjadi **`94,67%`** ($\kappa = 0,893$, `IoU = 0,900`), dengan perbaikan paling nyata pada tahun `2016` (`90,00%` $\rightarrow$ `91,00%`).
+* **Justifikasi Empiris Ambang `T = 0,05` (*Trade-off* Lintas Tahun):** Ambang `0,10` mencapai `98,00%` di `2021` tetapi turun menjadi `89,00%` ($\kappa = 0,781$) di `2016`; ambang `0,00` mencapai `92,00%` di `2016` namun `95,00%` di `2021`. Ambang **`0,05`** terbukti sebagai kompromi paling stabil lintas tahun (`91%`, `96%`, `97%`; selalu $\kappa \ge 0,820$).
 
-| Validasi Tahun 2016 (`OA = 91.0%`) | Validasi Tahun 2026 (`OA = 97.0%`) |
+| Validasi Tahun 2016 (`OA = 91.0%`) | Validasi Tahun 2021 (`OA = 96.0%`) |
 | :---: | :---: |
-| ![Confusion Matrix 2016](outputs/png/confusion_matrix_dan_perbandingan_2016.png) | ![Confusion Matrix 2026](outputs/png/confusion_matrix_dan_perbandingan_2026.png) |
+| ![Confusion Matrix 2016](outputs/png/confusion_matrix_dan_perbandingan_2016.png) | ![Confusion Matrix 2021](outputs/png/confusion_matrix_dan_perbandingan_2021.png) |
+
+**Validasi Tahun 2026 (`OA = 97.0%`):**
+
+![Confusion Matrix 2026](outputs/png/confusion_matrix_dan_perbandingan_2026.png)
 
 ---
 
@@ -176,6 +182,6 @@ Untuk panduan lebih rinci bagi **rekan kelompok** maupun **dosen penguji**, sila
 
 ## Catatan Keterbatasan & Pengembangan Lanjut
 
-1. **Cakupan Spasial ROI:** Hasil luasan pada versi ini merepresentasikan segmen pantai wisata inti Parangtritis sepanjang $\pm 2,6\text{ km}$ (di sebelah timur Muara Kali Opak). Pengujian diagnostik menunjukkan perluasan ROI ke sisi barat hingga Muara Opak–Depok ($\sim 7,5\text{ km}$) akan memunculkan abrasi aktif yang lebih besar pada setiap periode.
+1. **Cakupan Spasial ROI:** Hasil luasan pada versi ini merepresentasikan segmen pantai wisata inti Parangtritis sepanjang $\pm 2,6\text{ km}$ (di sebelah timur Muara Kali Opak). Pengujian diagnostik perluasan ROI ke sisi barat hingga Muara Opak–Depok (`110.280°–110.348° BT`, $\sim 7,5\text{ km}$) menunjukkan bahwa seluruh abrasi langsung 1996–2026 (`4,65 ha`) di wilayah tersebut berasal dari pergeseran alur Sungai Kali Opak (`2,88 ha`) dan tambak/badan air darat terisolasi (`1,77 ha`), sehingga ROI sengaja dipertahankan pada segmen pantai murni $\pm 2,6\text{ km}$ agar bebas kontaminasi perairan darat.
 2. **Efek Pasang-Surut (*Tidal Bias*) & Jumlah *Scene*:** Komposit median tahunan mereduksi gangguan awan tetapi tidak disinkronkan terhadap jam pasang-surut harian, serta memiliki variasi jumlah *scene* lintas era (`20 scene` di 1996 hingga `80 scene` di 2026).
 3. **Resolusi Spasial 30 m:** Perubahan garis pantai mikro di bawah ukuran 1 piksel Landsat ($< 15\text{–}30\text{ m}$) atau pada zona pasir basah (*mixed pixel*) dapat terklasifikasi berbeda dibandingkan citra resolusi sangat tinggi.
